@@ -1,0 +1,7 @@
+*.o
+*.exe
+*.out
+*.obj
+*.log
+build/
+.vscode/
