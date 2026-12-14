@@ -7,7 +7,12 @@
 /* Current source-code line */
 static int currentLine = 1;
 
-/* Store a lexeme in the token */
+/* Reset lexer before scanning a new source file */
+void resetLexer(void)
+{
+    currentLine = 1;
+}
+/* Store token information */
 static void setToken(Token *token, Kind kind,
                      const char *start, int length, int line)
 {
@@ -23,7 +28,7 @@ static void setToken(Token *token, Kind kind,
     token->text[length] = '\0';
 }
 
-/* Check whether a word is a reserved keyword */
+/* Check reserved keywords */
 static int isKeyword(const char *word)
 {
     const char *keywords[] = {
@@ -33,15 +38,14 @@ static int isKeyword(const char *word)
     int count = sizeof(keywords) / sizeof(keywords[0]);
 
     for (int i = 0; i < count; i++) {
-        if (strcmp(word, keywords[i]) == 0) {
+        if (strcmp(word, keywords[i]) == 0)
             return 1;
-        }
     }
 
     return 0;
 }
 
-/* Return the next token */
+/* Get the next token */
 Token getNextToken(const char **p)
 {
     Token token;
@@ -52,23 +56,22 @@ Token getNextToken(const char **p)
     while (**p != '\0') {
 
         if (isspace((unsigned char)**p)) {
-            if (**p == '\n') {
+            if (**p == '\n')
                 currentLine++;
-            }
 
             (*p)++;
             continue;
         }
 
-        /* Single-line comment: // */
+        /* Single-line comment */
         if ((*p)[0] == '/' && (*p)[1] == '/') {
-            while (**p != '\0' && **p != '\n') {
+            while (**p != '\0' && **p != '\n')
                 (*p)++;
-            }
+
             continue;
         }
 
-        /* Multi-line comment: /* ... * / */
+        /* Multi-line comment */
         if ((*p)[0] == '/' && (*p)[1] == '*') {
             line = currentLine;
             (*p) += 2;
@@ -76,9 +79,8 @@ Token getNextToken(const char **p)
             while (**p != '\0' &&
                    !((*p)[0] == '*' && (*p)[1] == '/')) {
 
-                if (**p == '\n') {
+                if (**p == '\n')
                     currentLine++;
-                }
 
                 (*p)++;
             }
@@ -108,16 +110,14 @@ Token getNextToken(const char **p)
     /* Identifier or keyword */
     if (isalpha((unsigned char)**p) || **p == '_') {
 
-        while (isalnum((unsigned char)**p) || **p == '_') {
+        while (isalnum((unsigned char)**p) || **p == '_')
             (*p)++;
-        }
 
         setToken(&token, T_ID, start,
                  (int)(*p - start), line);
 
-        if (isKeyword(token.text)) {
+        if (token.kind != T_ERROR && isKeyword(token.text))
             token.kind = T_KEYWORD;
-        }
 
         return token;
     }
@@ -125,19 +125,32 @@ Token getNextToken(const char **p)
     /* Integer or real number */
     if (isdigit((unsigned char)**p)) {
 
-        while (isdigit((unsigned char)**p)) {
+        while (isdigit((unsigned char)**p))
             (*p)++;
+
+        /* Decimal part */
+        if (**p == '.' && isdigit((unsigned char)(*p)[1])) {
+            (*p)++;
+
+            while (isdigit((unsigned char)**p))
+                (*p)++;
         }
 
-        /* Check for a decimal point */
-        if (**p == '.' &&
-            isdigit((unsigned char)(*p)[1])) {
-
+        /* Exponent part */
+        if (**p == 'E' || **p == 'e') {
             (*p)++;
 
-            while (isdigit((unsigned char)**p)) {
+            if (**p == '+' || **p == '-')
                 (*p)++;
+
+            if (!isdigit((unsigned char)**p)) {
+                setToken(&token, T_ERROR, start,
+                         (int)(*p - start), line);
+                return token;
             }
+
+            while (isdigit((unsigned char)**p))
+                (*p)++;
         }
 
         setToken(&token, T_NUM, start,
@@ -159,8 +172,7 @@ Token getNextToken(const char **p)
     }
 
     /* Single-character operators */
-    if (strchr("+-*/=< >!", **p) != NULL &&
-        **p != ' ') {
+    if (strchr("+-*/=<>", **p) != NULL) {
 
         (*p)++;
 

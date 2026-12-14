@@ -19,28 +19,30 @@ const char *tokenName(Kind kind)
 int main(void)
 {
     const char *source =
-        "int age = 20;\n"
-        "float score = 95.5;\n"
-        "if (age >= 18) {\n"
-        "    return score;\n"
-        "}\n";
+
+     "int age = 20;\n"
+    "float price = 12.5E+3;\n"
+    "float amount = 2e-4;\n"
+    "if (age >= 18 && age != 0) {\n"
+    "    age = age + 1;\n"
+    "}\n"
+    "a ! b\n";
 
     const char *p = source;
     Token token;
 
     printf("MINILANG LEXICAL ANALYSER\n");
     printf("------------------------\n");
-
+    resetLexer();
     do {
         token = getNextToken(&p);
 
         printf("Line: %d | Token: %-10s | Lexeme: %s\n",
-               token.line,
-               tokenName(token.kind),
-               token.text);
+                    token.line,
+                    tokenName(token.kind),
+                    token.text);
 
-    } while (token.kind != T_END &&
-             token.kind != T_ERROR);
+    }  while (token.kind != T_END);
 
     return 0;
 }

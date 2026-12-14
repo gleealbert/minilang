@@ -22,4 +22,6 @@ typedef struct {
 
 Token getNextToken(const char **p);
 
+void resetLexer(void);
+
 #endif
