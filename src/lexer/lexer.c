@@ -32,7 +32,8 @@ static void setToken(Token *token, Kind kind,
 static int isKeyword(const char *word)
 {
     const char *keywords[] = {
-        "int", "float", "if", "else", "return"
+        "int", "float", "if", "else",
+    "while", "print", "return"
     };
 
     int count = sizeof(keywords) / sizeof(keywords[0]);
@@ -161,12 +162,13 @@ Token getNextToken(const char **p)
 
     /* Two-character operators */
     if (((*p)[0] == '<' && (*p)[1] == '=') ||
-        ((*p)[0] == '>' && (*p)[1] == '=') ||
-        ((*p)[0] == '=' && (*p)[1] == '=') ||
-        ((*p)[0] == '!' && (*p)[1] == '=')) {
+    ((*p)[0] == '>' && (*p)[1] == '=') ||
+    ((*p)[0] == '=' && (*p)[1] == '=') ||
+    ((*p)[0] == '!' && (*p)[1] == '=') ||
+    ((*p)[0] == '&' && (*p)[1] == '&') ||
+    ((*p)[0] == '|' && (*p)[1] == '|')) {
 
         (*p) += 2;
-
         setToken(&token, T_OP, start, 2, line);
         return token;
     }
