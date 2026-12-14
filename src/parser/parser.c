@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "parser.h"
+#include "../symbol_table/symbol_table.h"
 #include "../lexer/lexer.h"
 
 static const char *input;
@@ -55,10 +56,20 @@ static int parseBlock(void);
 static int parseBooleanExpression(void);
 
 /* FACTOR → ID | NUM | ( EXPRESSION ) */
+
 static int parseFactor(void)
 {
-    if (currentToken.kind == T_ID ||
-        currentToken.kind == T_NUM) {
+    if (currentToken.kind == T_ID) {
+        if (findSymbol(currentToken.text) == NULL) {
+            error("Undeclared variable");
+            return 0;
+        }
+
+        advance();
+        return 1;
+    }
+
+    if (currentToken.kind == T_NUM) {
         advance();
         return 1;
     }
@@ -172,10 +183,21 @@ static int parseBooleanExpression(void)
 /* DECLARATION → TYPE ID [= EXPRESSION] ; */
 static int parseDeclaration(void)
 {
-    advance(); /* int or float */
+    char type[10];
+    char name[MAX_NAME_LENGTH];
+
+    strcpy(type, currentToken.text);
+    advance();
 
     if (currentToken.kind != T_ID) {
         error("Expected variable name");
+        return 0;
+    }
+
+    strcpy(name, currentToken.text);
+
+    if (!addSymbol(name, type)) {
+        error("Variable already declared in this scope");
         return 0;
     }
 
@@ -194,7 +216,12 @@ static int parseDeclaration(void)
 /* ASSIGNMENT → ID = EXPRESSION ; */
 static int parseAssignment(void)
 {
-    advance(); /* Identifier */
+    if (findSymbol(currentToken.text) == NULL) {
+        error("Undeclared variable");
+        return 0;
+    }
+
+    advance();
 
     if (!expect("="))
         return 0;
@@ -228,14 +255,24 @@ static int parseBlock(void)
     if (!expect("{"))
         return 0;
 
+    enterScope();
+
     while (currentToken.kind != T_END &&
            !isToken("}") && !syntaxError) {
 
-        if (!parseStatement())
+        if (!parseStatement()) {
+            exitScope();
             return 0;
+        }
     }
 
-    return expect("}");
+    if (!expect("}")) {
+        exitScope();
+        return 0;
+    }
+
+    exitScope();
+    return 1;
 }
 
 /* IF_STATEMENT → if ( BOOLEAN_EXPRESSION ) BLOCK [else BLOCK] */
@@ -326,6 +363,7 @@ int parseSource(const char *source)
 {
     input = source;
     syntaxError = 0;
+    initSymbolTable();
 
     resetLexer();
     advance();
