@@ -8,6 +8,7 @@
 static const char *input;
 static Token currentToken;
 static int syntaxError;
+static char expressionType[10];
 
 /* Move to the next token */
 static void advance(void)
@@ -56,20 +57,43 @@ static int parseBlock(void);
 static int parseBooleanExpression(void);
 
 /* FACTOR → ID | NUM | ( EXPRESSION ) */
+static int isNumericType(const char *type)
+{
+    return strcmp(type, "int") == 0 ||
+           strcmp(type, "float") == 0;
+}
+
+static void mergeExpressionTypes(const char *left,
+                                 const char *right)
+{
+    if (!isNumericType(left) || !isNumericType(right)) {
+        error("Invalid arithmetic operation");
+        return;
+    }
+
+    strcpy(expressionType,
+           (strcmp(left, "float") == 0 ||
+            strcmp(right, "float") == 0) ? "float" : "int");
+}
 
 static int parseFactor(void)
 {
     if (currentToken.kind == T_ID) {
-        if (findSymbol(currentToken.text) == NULL) {
+        Symbol *symbol = findSymbol(currentToken.text);
+
+        if (symbol == NULL) {
             error("Undeclared variable");
             return 0;
         }
 
+        strcpy(expressionType, symbol->type);
         advance();
         return 1;
     }
 
     if (currentToken.kind == T_NUM) {
+        strcpy(expressionType,
+               strpbrk(currentToken.text, ".eE") ? "float" : "int");
         advance();
         return 1;
     }
@@ -94,9 +118,17 @@ static int parseTerm(void)
         return 0;
 
     while (isToken("*") || isToken("/")) {
+        char leftType[10];
+        strcpy(leftType, expressionType);
+
         advance();
 
         if (!parseFactor())
+            return 0;
+
+        mergeExpressionTypes(leftType, expressionType);
+
+        if (syntaxError)
             return 0;
     }
 
@@ -110,9 +142,17 @@ static int parseExpression(void)
         return 0;
 
     while (isToken("+") || isToken("-")) {
+        char leftType[10];
+        strcpy(leftType, expressionType);
+
         advance();
 
         if (!parseTerm())
+            return 0;
+
+        mergeExpressionTypes(leftType, expressionType);
+
+        if (syntaxError)
             return 0;
     }
 
@@ -125,6 +165,9 @@ static int parseRelationalExpression(void)
     if (!parseExpression())
         return 0;
 
+    char leftType[10];
+    strcpy(leftType, expressionType);
+
     if (!(isToken("<") || isToken("<=") ||
           isToken(">") || isToken(">=") ||
           isToken("==") || isToken("!="))) {
@@ -134,7 +177,17 @@ static int parseRelationalExpression(void)
 
     advance();
 
-    return parseExpression();
+    if (!parseExpression())
+        return 0;
+
+    if (!isNumericType(leftType) ||
+        !isNumericType(expressionType)) {
+        error("Invalid types in relational expression");
+        return 0;
+    }
+
+    strcpy(expressionType, "int");
+    return 1;
 }
 
 /* BOOLEAN_FACTOR → ! BOOLEAN_FACTOR | RELATIONAL_EXPRESSION */
@@ -207,7 +260,13 @@ static int parseDeclaration(void)
         advance();
 
         if (!parseExpression())
+        return 0;
+
+        if (strcmp(type, expressionType) != 0 &&
+            strcmp(type, "float") != 0) {
+            error("Type mismatch in declaration");
             return 0;
+        }
     }
 
     return expect(";");
@@ -216,10 +275,15 @@ static int parseDeclaration(void)
 /* ASSIGNMENT → ID = EXPRESSION ; */
 static int parseAssignment(void)
 {
-    if (findSymbol(currentToken.text) == NULL) {
-        error("Undeclared variable");
-        return 0;
-    }
+    Symbol *symbol = findSymbol(currentToken.text);
+
+if (symbol == NULL) {
+    error("Undeclared variable");
+    return 0;
+}
+
+char variableType[10];
+strcpy(variableType, symbol->type);
 
     advance();
 
@@ -228,6 +292,11 @@ static int parseAssignment(void)
 
     if (!parseExpression())
         return 0;
+    if (strcmp(variableType, expressionType) != 0 &&
+    strcmp(variableType, "float") != 0) {
+    error("Type mismatch in assignment");
+    return 0;
+}
 
     return expect(";");
 }
